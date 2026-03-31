@@ -4,6 +4,7 @@ const selectedDateLabel = document.querySelector("#selected-date");
 const selectedSummary = document.querySelector("#selected-summary");
 const guideContent = document.querySelector("#guide-content");
 const weatherContent = document.querySelector("#weather-content");
+const seasonalContent = document.querySelector("#seasonal-content");
 const locationLabel = document.querySelector("#location-label");
 const locateButton = document.querySelector("#locate-button");
 const prevMonthButton = document.querySelector("#prev-month");
@@ -87,6 +88,69 @@ const state = {
   selectedDate: new Date(),
   weatherByDate: new Map(),
   astroTimingByDate: new Map(),
+  place: null,
+  coords: null,
+};
+
+const regionGroups = {
+  northernCooler: new Set(["MT", "ND", "SD", "MN", "WI", "MI", "NY", "VT", "NH", "ME", "MA", "CT", "RI", "PA", "NJ"]),
+  warmestWest: new Set(["NV", "UT", "AZ", "NM", "CO", "WY", "ID"]),
+  drierWest: new Set(["WA", "OR", "CA", "NV", "ID", "MT", "WY", "UT", "AZ", "NM", "CO"]),
+  drierPlains: new Set(["ND", "SD", "NE", "KS", "OK", "TX"]),
+  wetterEast: new Set(["NY", "PA", "NJ", "DE", "MD", "DC", "VA", "WV", "NC", "SC", "GA", "FL", "OH", "MI"]),
+};
+
+const stateToCode = {
+  Alabama: "AL",
+  Alaska: "AK",
+  Arizona: "AZ",
+  Arkansas: "AR",
+  California: "CA",
+  Colorado: "CO",
+  Connecticut: "CT",
+  Delaware: "DE",
+  Florida: "FL",
+  Georgia: "GA",
+  Hawaii: "HI",
+  Idaho: "ID",
+  Illinois: "IL",
+  Indiana: "IN",
+  Iowa: "IA",
+  Kansas: "KS",
+  Kentucky: "KY",
+  Louisiana: "LA",
+  Maine: "ME",
+  Maryland: "MD",
+  Massachusetts: "MA",
+  Michigan: "MI",
+  Minnesota: "MN",
+  Mississippi: "MS",
+  Missouri: "MO",
+  Montana: "MT",
+  Nebraska: "NE",
+  Nevada: "NV",
+  "New Hampshire": "NH",
+  "New Jersey": "NJ",
+  "New Mexico": "NM",
+  "New York": "NY",
+  "North Carolina": "NC",
+  "North Dakota": "ND",
+  Ohio: "OH",
+  Oklahoma: "OK",
+  Oregon: "OR",
+  Pennsylvania: "PA",
+  "Rhode Island": "RI",
+  "South Carolina": "SC",
+  "South Dakota": "SD",
+  Tennessee: "TN",
+  Texas: "TX",
+  Utah: "UT",
+  Vermont: "VT",
+  Virginia: "VA",
+  Washington: "WA",
+  "West Virginia": "WV",
+  Wisconsin: "WI",
+  Wyoming: "WY",
 };
 
 const focusIconMarkup = {
@@ -275,6 +339,22 @@ function getMoonPhase(date) {
     isWaxing: elongation <= 180,
     elongation,
   };
+}
+
+function getQuarterName(moon) {
+  if (moon.age < 1.84566 || moon.age >= 27.68493) {
+    return "new";
+  }
+  if (moon.age < 9.22831) {
+    return "first-quarter";
+  }
+  if (moon.age < 16.61096) {
+    return "full";
+  }
+  if (moon.age < 23.99361) {
+    return "last-quarter";
+  }
+  return "waning-crescent";
 }
 
 function getMoonLongitude(date) {
@@ -497,6 +577,7 @@ function renderSeedBadge(seedRecommendation) {
       <span class="seed-illustration" aria-hidden="true">
         ${renderSeedIllustration()}
       </span>
+      <span class="seed-context">${seedRecommendation.calendarLabel}</span>
       <span class="sr-only">${seedRecommendation.label}</span>
     </div>
   `;
@@ -547,6 +628,90 @@ function renderGuideLegend() {
           <span>Void of course</span>
         </div>
       </div>
+    </div>
+  `;
+}
+
+function getSeasonalOutlook(place) {
+  const stateCode = place?.admin1_code
+    ?? stateToCode[place?.admin1]
+    ?? "";
+
+  if (stateCode) {
+    const tempSummary = regionGroups.northernCooler.has(stateCode)
+      ? "NOAA shows a weaker spring temperature signal here than across the hotter West and South, with equal-chance areas extending through parts of the northern Plains, Great Lakes, and Northeast."
+      : regionGroups.warmestWest.has(stateCode)
+        ? "NOAA favors above-normal spring temperatures here, with some of the strongest warm signals in the country across the Great Basin, Rockies, and Southwest."
+        : "NOAA favors above-normal spring temperatures for this area in the current seasonal outlook.";
+
+    const precipitationSummary = regionGroups.wetterEast.has(stateCode)
+      ? "NOAA favors above-normal spring precipitation for this region, especially across parts of the eastern Great Lakes, mid-Atlantic, and Southeast."
+      : (regionGroups.drierWest.has(stateCode) || regionGroups.drierPlains.has(stateCode))
+        ? "NOAA favors below-normal spring precipitation for this region, consistent with the drier outlook across the West, Rockies, and central High Plains."
+        : "NOAA shows either equal chances or only a weak precipitation signal for this region in the current outlook.";
+
+    return {
+      season: "April-May-June 2026",
+      tempSummary,
+      precipitationSummary,
+      basis: "This is an inferred state-level summary based on NOAA CPC regional outlook wording, not a parcel-level forecast.",
+      outlookUrl: "https://www.cpc.ncep.noaa.gov/products/predictions/long_range/",
+      discussionUrl: "https://www.cpc.ncep.noaa.gov/products/predictions/long_range/fxus05.html",
+    };
+  }
+
+  if (state.coords) {
+    const { latitude, longitude } = state.coords;
+    const west = longitude <= -112;
+    const central = longitude > -112 && longitude <= -95;
+    const east = longitude > -95;
+    const north = latitude >= 42;
+
+    const tempSummary = north
+      ? "NOAA shows a weaker spring temperature signal here than across the hotter parts of the West and South, though warmth is still favored in much of the country."
+      : west
+        ? "NOAA favors above-normal spring temperatures here, with the strongest warmth centered from the Great Basin and Rockies into the Southwest."
+        : "NOAA favors above-normal spring temperatures for this region in the current seasonal outlook.";
+
+    const precipitationSummary = west
+      ? "NOAA favors below-normal spring precipitation for much of the western U.S., including broad areas of the West, Rockies, and nearby High Plains."
+      : east
+        ? "NOAA favors above-normal spring precipitation for parts of the eastern U.S., especially from the eastern Great Lakes through the mid-Atlantic and Southeast."
+        : "NOAA shows a mixed or weaker spring precipitation signal in this part of the country, with drier odds strongest farther west and wetter odds stronger farther east.";
+
+    return {
+      season: "April-May-June 2026",
+      tempSummary,
+      precipitationSummary,
+      basis: "This is an inferred regional summary based on your coordinates and NOAA CPC wording, used when reverse geocoding does not provide a clean state match.",
+      outlookUrl: "https://www.cpc.ncep.noaa.gov/products/predictions/long_range/",
+      discussionUrl: "https://www.cpc.ncep.noaa.gov/products/predictions/long_range/fxus05.html",
+    };
+  }
+
+  return null;
+}
+
+function renderSeasonalOutlook() {
+  const outlook = getSeasonalOutlook(state.place);
+
+  if (!outlook) {
+    seasonalContent.innerHTML = `
+      <p>Enable location to load a NOAA seasonal outlook summary for your U.S. region.</p>
+    `;
+    return;
+  }
+
+  seasonalContent.innerHTML = `
+    <div class="summary-item">
+      <strong>${outlook.season}</strong>
+      <p>${outlook.tempSummary}</p>
+      <p>${outlook.precipitationSummary}</p>
+    </div>
+    <div class="summary-item">
+      <strong>Source note</strong>
+      <p>${outlook.basis}</p>
+      <p><a href="${outlook.outlookUrl}" target="_blank" rel="noreferrer">NOAA outlook maps</a> · <a href="${outlook.discussionUrl}" target="_blank" rel="noreferrer">NOAA discussion</a></p>
     </div>
   `;
 }
@@ -605,36 +770,62 @@ function renderWeatherIcon(code) {
 function getSeedSowingRecommendation(date) {
   const moon = getMoonPhase(date);
   const biodynamic = getBiodynamicInfo(date);
-  const phaseName = moon.name;
-  const nearLunarTurn = phaseName === "New Moon" || phaseName === "Full Moon";
+  const quarter = getQuarterName(moon);
+  const nearFullPlantingWindow = Math.abs(moon.age - 14.765294335) <= 2.2;
+  const newToFirstQuarter = moon.age <= 9.22831;
+  const waningMoon = !moon.isWaxing;
+  const barrenSign = biodynamic.moonSign === "Sagittarius" || biodynamic.moonSign === "Capricorn";
+  const restingQuarter = quarter === "last-quarter" || (moon.name === "Last Quarter");
 
-  if (nearLunarTurn) {
+  if (restingQuarter || barrenSign) {
     return {
-      label: "Pause seed sowing",
-      detail: "Lunar turning point. Better for planning, bed prep, and lighter garden work.",
+      label: "Maintenance day",
+      calendarLabel: "maintain",
+      detail: "Barren timing. Better for pruning, weeding, harvesting, bed prep, and general maintenance than seed sowing.",
       tagClass: "tag-pause",
+    };
+  }
+
+  if (nearFullPlantingWindow && moon.isWaxing) {
+    return {
+      label: "Peak sowing day",
+      calendarLabel: "peak fruit",
+      detail: "About two days before the full moon is strongest for fruiting crops with seeds inside the fruit, such as tomatoes, peppers, beans, squash, and for transplanting.",
+      tagClass: "tag-seeds",
+    };
+  }
+
+  if (newToFirstQuarter) {
+    return {
+      label: "Leafy sowing day",
+      calendarLabel: "leafy",
+      detail: "From new moon to first quarter, conditions favor crops with seeds on the outside or balanced leaf/root growth, such as lettuce, cabbage, spinach, and celery.",
+      tagClass: "tag-seeds",
     };
   }
 
   if (moon.isWaxing) {
     return {
-      label: `Good for sowing ${biodynamic.focus.toLowerCase()} crops`,
-      detail: `Waxing moon with a ${biodynamic.focus.toLowerCase()} biodynamic emphasis.`,
+      label: "Above-ground sowing day",
+      calendarLabel: "above",
+      detail: "Waxing moon supports above-ground crops including leafy greens, grains, and fruit-bearing plants.",
       tagClass: "tag-seeds",
     };
   }
 
-  if (biodynamic.focus === "Root") {
+  if (waningMoon && biodynamic.focus === "Root") {
     return {
-      label: "Good for sowing root crops",
-      detail: "Waning moon, but the earth-sign root emphasis still favors carrots, beets, radishes, and similar crops.",
+      label: "Root crop day",
+      calendarLabel: "roots",
+      detail: "Waning moon favors root crops such as carrots, beets, potatoes, and is also good for pruning, harvesting, and weeding.",
       tagClass: "tag-seeds-soft",
     };
   }
 
   return {
-    label: "Better for transplanting or cultivation",
-    detail: "This day is less favorable for direct seed sowing than the waxing-moon planting days.",
+    label: "Cultivation day",
+    calendarLabel: "cultivate",
+    detail: "Waning moon is better for root work, pruning, harvesting, and maintenance than for sowing above-ground crops.",
     tagClass: "tag-pause",
   };
 }
@@ -769,8 +960,13 @@ function renderSelectedDay() {
       <p>${seedRecommendation.detail}</p>
     </div>
     <div class="summary-item">
+      <strong>Sowing guide</strong>
+      <p>New moon through first quarter favors leafy crops and outside-seed crops such as lettuce, cabbage, spinach, and celery.</p>
+      <p>The two days before the full moon are the strongest sowing and transplanting window for fruiting crops such as tomatoes, peppers, beans, and squash. After the full moon, prioritize roots, pruning, harvesting, weeding, and general maintenance.</p>
+    </div>
+    <div class="summary-item">
       <strong>How to read it</strong>
-      <p>Biodynamic practice commonly maps earth signs to roots, water signs to leaves, air signs to flowers, and fire signs to fruits and seeds.</p>
+      <p>Waxing moon favors above-ground crops, the days just before full moon are strongest for fruiting crops and transplanting, and waning moon favors roots, pruning, harvesting, and maintenance.</p>
     </div>
     <div class="summary-item">
       <strong>Timing note</strong>
@@ -855,8 +1051,10 @@ function locateUser() {
   navigator.geolocation.getCurrentPosition(async (position) => {
     try {
       const { latitude, longitude } = position.coords;
+      state.coords = { latitude, longitude };
       await loadWeather(latitude, longitude);
       const place = await reverseGeocode(latitude, longitude).catch(() => null);
+      state.place = place;
 
       locationLabel.textContent = place
         ? `Weather: ${place.name}, ${place.admin1 ?? place.country_code ?? ""}`.replace(/, $/, "")
@@ -864,10 +1062,12 @@ function locateUser() {
 
       renderCalendar();
       renderSelectedDay();
+      renderSeasonalOutlook();
     } catch (error) {
       console.error(error);
       locationLabel.textContent = "Weather: failed to load forecast";
       weatherContent.innerHTML = "<p>Forecast lookup failed. Try again in a moment.</p>";
+      seasonalContent.innerHTML = "<p>Seasonal outlook unavailable until location loads successfully.</p>";
     } finally {
       locateButton.disabled = false;
     }
@@ -891,3 +1091,4 @@ locateButton.addEventListener("click", locateUser);
 
 renderCalendar();
 renderSelectedDay();
+renderSeasonalOutlook();

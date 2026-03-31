@@ -307,9 +307,9 @@ h1 {
 }
 
 .seed-good-day {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
   width: 100%;
   min-height: 2.6rem;
   padding: 0.24rem;
@@ -318,6 +318,15 @@ h1 {
   color: #2f5e2f;
   border: 1px solid rgba(47, 94, 47, 0.12);
   overflow: hidden;
+}
+
+.seed-context {
+  margin-top: 0.08rem;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
 }
 
 .seed-illustration {
@@ -501,6 +510,10 @@ h1 {
   margin: 0;
   color: var(--muted);
   line-height: 1.55;
+}
+
+.weather-content a {
+  color: var(--accent);
 }
 
 .guide-legend {
