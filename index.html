@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biodynamic Planting Calendar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Lunar + Biodynamic + Weather</p>
+        <h1>Planting Calendar</h1>
+        <p class="hero-copy">
+          Track daily moon phase, moon sign, biodynamic planting guidance, and local forecast in one monthly view.
+        </p>
+      </div>
+      <div class="hero-controls">
+        <div class="month-nav">
+          <button id="prev-month" type="button" aria-label="Previous month">Previous</button>
+          <h2 id="month-label" aria-live="polite"></h2>
+          <button id="next-month" type="button" aria-label="Next month">Next</button>
+        </div>
+        <div class="weather-controls">
+          <button id="locate-button" type="button">Use My Location</button>
+          <p id="location-label">Weather: not loaded</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="calendar-panel">
+        <div class="weekday-row" aria-hidden="true">
+          <span>Sun</span>
+          <span>Mon</span>
+          <span>Tue</span>
+          <span>Wed</span>
+          <span>Thu</span>
+          <span>Fri</span>
+          <span>Sat</span>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+      </section>
+
+      <aside class="details-panel">
+        <section class="card selected-card">
+          <p class="card-label">Selected Day</p>
+          <h3 id="selected-date"></h3>
+          <div id="selected-summary" class="summary-stack"></div>
+        </section>
+
+        <section class="card">
+          <p class="card-label">Biodynamic Guide</p>
+          <div id="guide-content" class="guide-content"></div>
+        </section>
+
+        <section class="card">
+          <p class="card-label">Weather Notes</p>
+          <div id="weather-content" class="weather-content">
+            <p>Enable location to load a forecast for the next 7 days.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
